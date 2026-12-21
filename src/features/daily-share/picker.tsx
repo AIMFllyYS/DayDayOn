@@ -10,16 +10,23 @@ import type { Card } from './series'
 function Scene({ theme }: { theme: Theme }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    const c = ref.current?.getContext('2d')
-    if (!c) return
-    c.setTransform(0.16875, 0, 0, 0.16875, 0, 0)
-    landscape(c, theme)
+    const canvas = ref.current
+    if (!canvas) return
+    try {
+      const c = canvas.getContext('2d')
+      if (!c) return
+      c.setTransform(0.16875, 0, 0, 0.16875, 0, 0)
+      landscape(c, theme)
+    } catch {
+      // 缩略图是可选装饰，失败时只清空这一张，保留主题按钮、海报与分享操作。
+      canvas.width = 324
+    }
   }, [theme])
   return (
     <canvas
       width={324}
       height={182}
-      className="h-12 w-full rounded-lg object-cover"
+      className="bg-surface-sunken h-12 w-full rounded-lg object-cover"
       aria-hidden
       ref={ref}
     />

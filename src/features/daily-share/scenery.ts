@@ -300,10 +300,13 @@ export function backdrop(b: Brush, seed = 0, thumbnail = false) {
 }
 export function landscape(ctx: CanvasRenderingContext2D, theme: Theme, p = readPaletteFromDom()) {
   ctx.save()
-  backdrop(
-    brush(ctx, mapLayout({ stops: [], offset: 0 }, 'landscape', 'islands'), theme, p),
-    0,
-    true,
-  )
-  ctx.restore()
+  try {
+    backdrop(
+      brush(ctx, mapLayout({ stops: [], offset: 0 }, 'landscape', 'islands'), theme, p),
+      0,
+      true,
+    )
+  } finally {
+    ctx.restore()
+  }
 }

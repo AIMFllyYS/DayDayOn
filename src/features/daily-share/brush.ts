@@ -1,4 +1,4 @@
-import { getFontStacks, readPaletteFromDom } from '@/features/checkin/share/poster/palette'
+import { alpha, getFontStacks, readPaletteFromDom } from '@/features/checkin/share/poster/palette'
 import { drawSparkle, truncateText } from '@/features/checkin/share/poster/draw'
 import type { Theme } from './scenery'
 import type { MapLayout } from './layout'
@@ -6,8 +6,25 @@ import type { PosterPalette } from '@/features/checkin/share/poster/types'
 
 type Paint = string | CanvasGradient
 export type Brush = ReturnType<typeof brush>
+
+// 调色板均为十六进制 sRGB。保留可继续混合的六位色值，避免 WebView 在
+// CanvasGradient.addColorStop 中解析相对色、嵌套 color-mix 时抛出 SyntaxError。
+function rgb(color: string) {
+  const hex = color.slice(1)
+  const n = Number.parseInt(hex.length === 3 ? hex.replace(/./g, '$&$&') : hex, 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255] as const
+}
+
+function hex(r: number, g: number, b: number) {
+  return '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')
+}
+
 export function mix(a: string, b: string, percent: number) {
-  return 'color-mix(in srgb, ' + a + ' ' + percent + '%, ' + b + ')'
+  const t = Math.max(0, Math.min(1, percent / 100))
+  if (b === 'transparent') return alpha(a.length === 4 ? hex(...rgb(a)) : a, t)
+  const [r, g, blue] = rgb(a)
+  const [r2, g2, blue2] = rgb(b)
+  return hex(r * t + r2 * (1 - t), g * t + g2 * (1 - t), blue * t + blue2 * (1 - t))
 }
 
 export function brush(
@@ -31,9 +48,9 @@ export function brush(
   const light = p.surface,
     gold = p.tones.diet.base,
     ivory = p.tones.diet.soft
-  const ink = mix(land, sky, 45)
+  const [red, green, blue] = rgb(mix(land, sky, 45))
   // 在 sRGB 中叠乘主题深色，保持六种风景下的白字对比度。
-  const deep = 'rgb(from ' + ink + ' calc(r * 0.24) calc(g * 0.29) calc(b * 0.41))'
+  const deep = hex(red * 0.24, green * 0.29, blue * 0.41)
   const fonts = getFontStacks()
   function line(d: string, stroke: Paint, width = 1) {
     ctx.strokeStyle = stroke
