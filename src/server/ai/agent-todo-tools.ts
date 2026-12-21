@@ -178,9 +178,18 @@ export function buildTodoTools({ userId, now, clock }: TodoToolContext) {
       cached(`getTodoDetail:${todoId}`, () => todoRead.getAgentTodoDetail(userId, now, todoId)),
   })
 
+  const statsTool = tool({
+    description:
+      '汇总指定打卡日期范围的待办，默认近七天，最多366天，含归档。created / completed 为仍存在的任务创建数和当前最终完成数，sameDay 为同日创建完成，overdue 为晚于当前截止时间完成，hours 为本地 0–23 点完成分布，groups 按当前分组。completionEvents / reopenEvents 为全部历史操作次数（含重复、已删除）。',
+    inputSchema: z.object({ from: z.iso.date().optional(), to: z.iso.date().optional() }),
+    execute: (params) =>
+      cached(stableKey('getTodoCompletionStats', params), () =>
+        todoRead.getAgentTodoCompletionStats(userId, now, params),
+      ),
+  })
   const getTodoTimelineTool = tool({
     description:
-      '【渐进式第 3 层】读取待办过程时间轴（新建、完成、恢复、放弃、移动分组、编辑、删除事件，天然包含已满 30 天自动归档的历史记录）。不传日期默认近 7 天，用于复盘完成节奏、过期与放弃原因。',
+      '【渐进式第 3 层】读取待办过程时间轴（新建、完成、恢复、放弃、移动分组、编辑、删除事件，天然包含已满 30 天自动归档的历史记录）。按用户日切查询；精确完成时间用 eventType=completed、读取 localTime，重复完成保留每次，继续传相同筛选及 nextCursor 分页。无日期且未指定待办默认近 7 天，用于复盘完成节奏、过期与放弃原因。',
     inputSchema: z.object({
       todoId: z.uuid().optional().describe('只看某一条待办的完整历程'),
       eventType: z.enum(TODO_EVENT_TYPES).optional().describe('筛选事件类型'),
@@ -409,6 +418,7 @@ export function buildTodoTools({ userId, now, clock }: TodoToolContext) {
     listTodos: listTodosTool,
     getTodoDetail: getTodoDetailTool,
     getTodoTimeline: getTodoTimelineTool,
+    getTodoCompletionStats: statsTool,
     draftTodo,
     draftUpdateTodo,
     draftDeleteTodo,

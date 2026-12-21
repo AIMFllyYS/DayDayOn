@@ -20,7 +20,11 @@ export type { PosterOrientation, ReportPosterInput }
 export const DEFAULT_PROMO_URL = 'https://daydayon.husteread.com/'
 export const DEFAULT_PROMO_HOST = PROMO_HOST
 
-function loadImage(src: string): Promise<HTMLImageElement | null> {
+export function posterLogo() {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(logoSvg('full', 'rounded'))}`
+}
+
+export function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
@@ -53,12 +57,34 @@ export async function renderReportPosterPng(input: ReportPosterInput): Promise<{
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('浏览器不支持 Canvas 2D 渲染')
 
-  const palette = readPaletteFromDom()
-  const logoSrc = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(logoSvg('full', 'rounded'))}`
+  const logoSrc = posterLogo()
   const [logoImg, mascotImg] = await Promise.all([
     loadImage(logoSrc),
     input.mascotDataUrl ? loadImage(input.mascotDataUrl) : Promise.resolve(null),
   ])
+  paintReport(ctx, input, orientation, { logoImg, mascotImg })
+  const dataUrl = canvas.toDataURL('image/png')
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((b) => {
+      if (b) resolve(b)
+      else reject(new Error('PNG 导出失败'))
+    }, 'image/png')
+  })
+  return { blob, dataUrl, width, height }
+}
+
+// 合辑在同一张高清画布上重放原场景指令，完整保留原卡的眉栏、内容与页脚。
+export function paintReport(
+  ctx: CanvasRenderingContext2D,
+  input: ReportPosterInput,
+  orientation: PosterOrientation,
+  assets: Pick<Painter, 'logoImg' | 'mascotImg'>,
+) {
+  const width = orientation === 'portrait' ? 1080 : 1920
+  const height = orientation === 'portrait' ? 1920 : 1080
+  const { logoImg, mascotImg } = assets
+  const palette = readPaletteFromDom()
+  ctx.save()
   const model = buildPosterModel(input)
   const painter: Painter = {
     ctx,
@@ -81,12 +107,5 @@ export async function renderReportPosterPng(input: ReportPosterInput): Promise<{
   scene[orientation](painter)
   drawFooter(painter)
 
-  const dataUrl = canvas.toDataURL('image/png')
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((b) => {
-      if (b) resolve(b)
-      else reject(new Error('PNG 导出失败'))
-    }, 'image/png')
-  })
-  return { blob, dataUrl, width, height }
+  ctx.restore()
 }

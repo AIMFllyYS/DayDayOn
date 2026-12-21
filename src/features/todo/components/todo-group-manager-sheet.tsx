@@ -159,12 +159,19 @@ export function TodoGroupManagerSheet({ open, onOpenChange, groups }: TodoGroupM
                       : undefined
                   }
                   className={cn(
-                    'flex min-h-12 items-center gap-1.5 px-2.5 py-1.5 select-none',
+                    'relative flex min-h-12 items-center gap-1.5 px-2.5 py-1.5 select-none',
                     isDragging && 'bg-surface shadow-float ring-primary/40 rounded-xl ring-2',
                   )}
                   {...drag.bindItem(group.id)}
                 >
-                  <Icon name="grip" size={14} className="text-subtle shrink-0" />
+                  <button
+                    type="button"
+                    data-grip
+                    aria-label={`调整${group.name}顺序`}
+                    className="text-subtle grid h-10 w-7 shrink-0 cursor-grab touch-none place-items-center"
+                  >
+                    <Icon name="grip" size={16} />
+                  </button>
                   {isEditing ? (
                     <div data-no-drag="true" className="flex min-w-0 flex-1 items-center gap-1.5">
                       <Input

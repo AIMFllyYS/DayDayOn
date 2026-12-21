@@ -59,6 +59,16 @@ export function serializeSvgElementToDataUrl(svgEl: SVGSVGElement | null): strin
 }
 
 export interface ReportShareSheetProps {
+  printPoster?: (
+    opts: { orientation: PosterOrientation; svgDataUrl: string | null },
+    signal: AbortSignal,
+  ) => Promise<Blob>
+  previewRevision?: number
+  reveal?: (image: HTMLImageElement) => void
+  atlas?: boolean
+  editor?: ReactNode
+  pager?: ReactNode
+  initialOrientation?: PosterOrientation
   open: boolean
   onOpenChange: (open: boolean) => void
   /** 分享标题（用于系统分享标题与无障碍描述） */
@@ -147,16 +157,32 @@ export function ReportShareSheet({
   title,
   fileBaseName,
   offscreenSvg,
+  editor,
+  pager,
+  previewRevision,
+  reveal,
+  printPoster,
+  atlas = false,
+  initialOrientation = 'landscape',
   renderKey = '',
   renderPoster,
 }: ReportShareSheetProps) {
-  const [orientation, setOrientation] = useState<PosterOrientation>('landscape')
+  const [orientation, setOrientation] = useState<PosterOrientation>(initialOrientation)
+  const previewRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!previewRevision) return
+    previewRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }, [previewRevision])
+  const [zoom, setZoom] = useState(false)
+  const [layout, setLayout] = useState<PosterOrientation>('portrait')
+  const outputOrientation = atlas ? layout : orientation
   const [renderState, setRenderState] = useState<{
     id: string
     asset: GeneratedPosterAsset | null
     error: string | null
   }>({ id: '', asset: null, error: null })
   const [busyAction, setBusyAction] = useState<string | null>(null)
+  const printRef = useRef<AbortController | null>(null)
   const svgWrapRef = useRef<HTMLDivElement>(null)
   const renderRef = useRef(renderPoster)
   useEffect(() => {
@@ -169,7 +195,7 @@ export function ReportShareSheet({
     () => DEFAULT_CAPS,
   )
 
-  const currentRenderId = `${orientation}:${renderKey}`
+  const currentRenderId = `${outputOrientation}:${renderKey}`
   const rendering = open && renderState.id !== currentRenderId
   const asset = renderState.id === currentRenderId ? renderState.asset : null
   const renderError = renderState.id === currentRenderId ? renderState.error : null
@@ -181,41 +207,48 @@ export function ReportShareSheet({
       const svgEl = svgWrapRef.current?.querySelector('svg') ?? null
       const svgDataUrl = serializeSvgElementToDataUrl(svgEl)
       void renderRef
-        .current({ orientation, svgDataUrl })
+        .current({ orientation: outputOrientation, svgDataUrl })
         .then((res) => {
           if (cancelled) return
           setRenderState({ id: currentRenderId, asset: res, error: null })
         })
         .catch(() => {
           if (cancelled) return
-          setRenderState({ id: currentRenderId, asset: null, error: '海报生成失败，请重试' })
+          setRenderState({
+            id: currentRenderId,
+            asset: null,
+            error: atlas
+              ? '当前尺寸绘制失败，请关闭超清或减少勾选项再试。'
+              : '海报生成失败，请重试',
+          })
         })
     })
     return () => {
+      printRef.current?.abort()
       cancelled = true
       window.cancelAnimationFrame(frame)
     }
-  }, [open, orientation, currentRenderId])
+  }, [open, outputOrientation, currentRenderId, atlas])
 
-  const fileName = `${fileBaseName}-${orientation === 'landscape' ? '16x9' : '9x16'}.png`
+  const fileName = `${fileBaseName}-${outputOrientation === 'landscape' ? '16x9' : '9x16'}.png`
 
-  function triggerWebDownload(cur: GeneratedPosterAsset) {
+  function triggerWebDownload(cur: Pick<GeneratedPosterAsset, 'blob'>, name = fileName) {
     const url = URL.createObjectURL(cur.blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = fileName
+    a.download = name
     a.rel = 'noopener'
     document.body.appendChild(a)
     a.click()
     a.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 4000)
-    toast.success('PNG 报告图片已开始下载')
+    toast.success('PNG 图片已开始下载')
   }
 
   async function handleWebCopy(cur: GeneratedPosterAsset) {
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': cur.blob })])
-      toast.success('报告图片已复制到剪贴板')
+      toast.success('图片已复制到剪贴板')
     } catch {
       toast.error('当前浏览器限制复制图片，已为你改为下载 PNG')
       triggerWebDownload(cur)
@@ -240,6 +273,28 @@ export function ReportShareSheet({
       await fn()
     } finally {
       setBusyAction(null)
+    }
+  }
+
+  async function print() {
+    if (!printPoster) return
+    const controller = new AbortController()
+    printRef.current = controller
+    try {
+      const svgDataUrl = serializeSvgElementToDataUrl(
+        svgWrapRef.current?.querySelector('svg') ?? null,
+      )
+      const blob = await printPoster(
+        { orientation: outputOrientation, svgDataUrl },
+        controller.signal,
+      )
+      if (!controller.signal.aborted)
+        triggerWebDownload({ blob }, fileName.replace('.png', '-16K.png'))
+    } catch {
+      if (!controller.signal.aborted)
+        toast.error('当前浏览器无法完成 16K 导出，请用下方按钮保存预览尺寸。')
+    } finally {
+      printRef.current = null
     }
   }
 
@@ -325,53 +380,7 @@ export function ReportShareSheet({
     caps.inNativeShell && !caps.nativeSave && !caps.nativeCopy && !caps.nativeShare
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={onOpenChange}
-      title="分享分析报告"
-      description="原生排版导出高清 PNG，附带 DayDayOn 推广二维码"
-      footer={
-        <div className="flex flex-col gap-2">
-          {/* 底部原生风格小 Dock 栏 */}
-          <div
-            role="toolbar"
-            aria-label="分享操作栏"
-            className="border-border bg-surface-sunken/85 flex items-center justify-around gap-2 rounded-2xl border px-3 py-2.5"
-          >
-            {actions.map((act) => {
-              const disabled = rendering || !asset || busyAction !== null
-              return (
-                <button
-                  key={act.id}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => void act.onClick()}
-                  className={cn(
-                    'ease-spring flex min-h-14 min-w-20 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 transition-all active:scale-95',
-                    disabled ? 'cursor-not-allowed opacity-45' : 'hover:bg-surface/80',
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'shadow-soft grid size-11 place-items-center rounded-full',
-                      softToneClass[act.tone],
-                    )}
-                  >
-                    <Icon name={act.icon} size={20} />
-                  </span>
-                  <span className="text-tiny text-foreground font-semibold">{act.label}</span>
-                </button>
-              )
-            })}
-          </div>
-          {isLegacyNativeShell && (
-            <p className="text-tiny text-muted text-center">
-              当前 App 壳版本较旧：可长按上方海报保存，更新至新版 App 可解锁一键存相册与系统分享
-            </p>
-          )}
-        </div>
-      }
-    >
+    <>
       {offscreenSvg && (
         <div
           ref={svgWrapRef}
@@ -381,54 +390,180 @@ export function ReportShareSheet({
           {offscreenSvg}
         </div>
       )}
-
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-tiny text-muted font-semibold">海报比例</span>
-          <SegmentedControl
-            size="sm"
-            label="海报比例"
-            value={orientation}
-            onValueChange={setOrientation}
-            options={[
-              { value: 'landscape', label: '横版 16:9' },
-              { value: 'portrait', label: '竖版 9:16' },
-            ]}
-            className="w-48 shrink-0"
-          />
-        </div>
-
-        {/* 海报预览画框 */}
-        <div className="border-border bg-surface-sunken flex min-h-48 items-center justify-center overflow-hidden rounded-2xl border p-3">
-          {rendering ? (
-            <div className="flex w-full flex-col items-center gap-2 py-8">
-              <Skeleton
-                className={cn(
-                  'rounded-xl',
-                  orientation === 'landscape' ? 'aspect-video w-full' : 'aspect-[9/16] h-64',
-                )}
-              />
-              <span className="text-tiny text-muted">正在绘制高清手账报告…</span>
-            </div>
-          ) : renderError ? (
-            <p className="text-caption text-danger-ink py-10 text-center font-semibold">
-              {renderError}
-            </p>
-          ) : asset ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={asset.dataUrl}
-              alt={`${title} 报告海报预览`}
+      <Sheet
+        open={open}
+        onOpenChange={onOpenChange}
+        wide={!!editor}
+        title={editor ? title : '分享分析报告'}
+        description={editor ? undefined : '原生排版导出高清 PNG，附带 DayDayOn 推广二维码'}
+        footer={
+          <div className="flex flex-col gap-2">
+            {/* 底部原生风格小 Dock 栏 */}
+            <div
+              role="toolbar"
+              aria-label="分享操作栏"
               className={cn(
-                'shadow-card rounded-xl object-contain select-none',
-                orientation === 'landscape'
-                  ? 'max-h-[42vh] w-full'
-                  : 'max-h-[40vh] w-auto md:max-h-[38vh]',
+                'border-border bg-surface-sunken/85 flex items-center justify-around gap-2 rounded-2xl border px-3',
+                editor ? 'py-1' : 'py-2.5',
               )}
-            />
-          ) : null}
+            >
+              {actions.map((act) => {
+                const disabled = rendering || !asset || busyAction !== null
+                return (
+                  <button
+                    key={act.id}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => void act.onClick()}
+                    className={cn(
+                      'ease-spring flex min-h-14 min-w-20 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 transition-all active:scale-95',
+                      editor ? 'flex-col md:flex-row' : 'flex-col',
+                      disabled ? 'cursor-not-allowed opacity-45' : 'hover:bg-surface/80',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'shadow-soft grid size-11 place-items-center rounded-full',
+                        softToneClass[act.tone],
+                      )}
+                    >
+                      <Icon name={act.icon} size={20} />
+                    </span>
+                    <span className="text-tiny text-foreground font-semibold">{act.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+            {isLegacyNativeShell && (
+              <p className="text-tiny text-muted text-center">
+                当前 App 壳版本较旧：可长按上方海报保存，更新至新版 App 可解锁一键存相册与系统分享
+              </p>
+            )}
+          </div>
+        }
+      >
+        <div
+          className={
+            editor
+              ? 'grid min-w-0 items-start gap-5 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]'
+              : undefined
+          }
+        >
+          <div
+            ref={previewRef}
+            className={cn('flex min-w-0 flex-col gap-3', !!editor && 'md:sticky md:top-0')}
+          >
+            <div className="flex items-center justify-between gap-3">
+              {editor ? (
+                <button
+                  type="button"
+                  className="text-caption text-primary-ink font-semibold"
+                  onClick={() => setZoom(!zoom)}
+                >
+                  {zoom ? '查看全图' : '放大预览'}
+                </button>
+              ) : (
+                <span className="text-tiny text-muted font-semibold">海报比例</span>
+              )}
+              <SegmentedControl
+                size="sm"
+                label="海报比例"
+                value={outputOrientation}
+                onValueChange={atlas ? setLayout : setOrientation}
+                options={[
+                  { value: 'landscape', label: '横版 16:9' },
+                  { value: 'portrait', label: '竖版 9:16' },
+                ]}
+                className="w-48 shrink-0"
+              />
+            </div>
+
+            {/* 海报预览画框 */}
+            <div
+              data-base-ui-swipe-ignore={editor ? true : undefined}
+              className={cn(
+                'border-border bg-surface-sunken relative min-h-48 rounded-2xl border p-2',
+                editor && zoom
+                  ? 'max-h-[48dvh] overflow-auto md:max-h-[clamp(12rem,calc(80dvh-19rem),51dvh)]'
+                  : 'flex items-center justify-center overflow-hidden',
+              )}
+            >
+              {rendering ? (
+                <div className="flex w-full flex-col items-center gap-2 py-8">
+                  <Skeleton
+                    className={cn(
+                      'rounded-xl',
+                      outputOrientation === 'landscape'
+                        ? 'aspect-video w-full'
+                        : 'aspect-[9/16] h-64',
+                    )}
+                  />
+                  <span className="text-tiny text-muted">正在绘制高清海报…</span>
+                </div>
+              ) : renderError ? (
+                <p className="text-caption text-danger-ink py-10 text-center font-semibold">
+                  {renderError}
+                </p>
+              ) : asset !== null ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={asset.dataUrl}
+                  onLoad={(e) => {
+                    if (!editor || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+                      return
+                    if (atlas) reveal?.(e.currentTarget)
+                    e.currentTarget.animate(
+                      [
+                        { opacity: 0, transform: 'translateY(10px) scale(.94) rotate(-1deg)' },
+                        { opacity: 1, transform: 'translateY(0) scale(1.01)', offset: 0.7 },
+                        { transform: 'none' },
+                      ],
+                      { duration: 480, easing: 'ease-out' },
+                    )
+                  }}
+                  alt={`${title} 报告海报预览`}
+                  className={cn(
+                    'shadow-card origin-top rounded-xl object-contain select-none',
+                    editor
+                      ? zoom
+                        ? outputOrientation === 'landscape'
+                          ? 'w-[290%] max-w-none md:w-[200%]'
+                          : 'w-[172%] max-w-none md:w-full'
+                        : 'max-h-[42dvh] w-auto md:max-h-[clamp(12rem,calc(80dvh-19rem),51dvh)]'
+                      : orientation === 'landscape'
+                        ? 'max-h-[42vh] w-full'
+                        : 'max-h-[40vh] w-auto md:max-h-[38vh]',
+                  )}
+                />
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-x-4 empty:hidden">
+              {editor && asset && (
+                <span className="text-tiny text-muted text-center font-semibold">
+                  {asset.width} × {asset.height} px · PNG {zoom ? ' · 滑动查看细节' : ''}
+                </span>
+              )}
+              {printPoster && !caps.inNativeShell && typeof CompressionStream !== 'undefined' && (
+                <button
+                  type="button"
+                  className="text-tiny text-primary-ink flex min-h-8 items-center justify-center gap-2 font-semibold disabled:opacity-50"
+                  disabled={!asset || (!!busyAction && busyAction !== 'print')}
+                  onClick={() =>
+                    busyAction === 'print'
+                      ? printRef.current?.abort()
+                      : void runAction('print', print)
+                  }
+                >
+                  <Icon name="download" size={16} />
+                  {busyAction === 'print' ? '正在绘制 16K 原图 · 点击取消' : '下载 16K 原图'}
+                </button>
+              )}
+            </div>
+            {pager}
+          </div>
+          {editor}
         </div>
-      </div>
-    </Sheet>
+      </Sheet>
+    </>
   )
 }

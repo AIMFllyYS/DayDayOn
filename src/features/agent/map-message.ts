@@ -87,6 +87,7 @@ function toolSummary(toolName: string, input: unknown): string | undefined {
     }
     case 'getTodoDetail':
       return typeof o.todoId === 'string' ? '查看备注与历程' : undefined
+    case 'getTodoCompletionStats':
     case 'getTodoTimeline': {
       const from = typeof o.from === 'string' ? o.from : ''
       const to = typeof o.to === 'string' ? o.to : ''

@@ -39,204 +39,189 @@ export interface LongPressReorderOptions {
 
 export interface LongPressReorderBinding {
   onPointerDown: (e: React.PointerEvent) => void
-  onPointerMove: (e: React.PointerEvent) => void
-  onPointerUp: (e: React.PointerEvent) => void
-  onPointerCancel: () => void
   onContextMenu: (e: React.MouseEvent) => void
+  onKeyDown: (e: React.KeyboardEvent) => void
+}
+
+function scrollParent(node: HTMLElement) {
+  for (let el = node.parentElement; el; el = el.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight)
+      return el
+  }
+  return document.documentElement
+}
+
+type Drag = {
+  id: string
+  y: number
+  grab: number
+  order: string[]
+  original: string[]
+  scroll: HTMLElement
 }
 
 export function useLongPressReorder({ ids, enabled = true, onReorder }: LongPressReorderOptions) {
-  const [draggingId, setDraggingId] = useState<string | null>(null)
-  const [previewIds, setPreviewIds] = useState<string[] | null>(null)
-  const [dragOffsetY, setDragOffsetY] = useState(0)
-
-  const itemRefs = useRef<Map<string, HTMLElement>>(new Map())
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const startRef = useRef<{
-    id: string
-    pointerId: number
-    startX: number
-    startY: number
-    lastY: number
-    el: HTMLElement | null
-  } | null>(null)
-  const activeRef = useRef(false)
-  const suppressClickUntilRef = useRef(0)
-  const previewRef = useRef<string[] | null>(null)
-  const idsRef = useRef(ids)
-  const onReorderRef = useRef(onReorder)
+  const nodes = useRef(new Map<string, HTMLElement>())
+  const [drag, setDrag] = useState<{ id: string; order: string[]; offset: number } | null>(null)
+  const active = useRef<Drag | null>(null)
+  const latest = useRef({ ids, onReorder })
+  const suppress = useRef(0)
+  const cleanup = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    idsRef.current = ids
-  }, [ids])
-
-  useEffect(() => {
-    onReorderRef.current = onReorder
-  }, [onReorder])
-
-  const clearTimer = useCallback(() => {
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current)
-      timerRef.current = null
-    }
-  }, [])
-
-  const resetDrag = useCallback(() => {
-    clearTimer()
-    activeRef.current = false
-    startRef.current = null
-    previewRef.current = null
-    setDraggingId(null)
-    setPreviewIds(null)
-    setDragOffsetY(0)
-  }, [clearTimer])
-
-  useEffect(() => {
-    return () => clearTimer()
-  }, [clearTimer])
-
-  const registerItem = useCallback((id: string) => {
-    return (node: HTMLElement | null) => {
-      if (node) itemRefs.current.set(id, node)
-      else itemRefs.current.delete(id)
-    }
-  }, [])
-
-  const finishDrag = useCallback(
-    (commit: boolean) => {
-      const wasActive = activeRef.current
-      const finalIds = previewRef.current
-      const originalIds = idsRef.current
-      if (wasActive) {
-        suppressClickUntilRef.current = Date.now() + 260
-      }
-      resetDrag()
-      if (commit && wasActive && finalIds) {
-        const changed =
-          finalIds.length === originalIds.length &&
-          finalIds.some((id, idx) => id !== originalIds[idx])
-        if (changed) onReorderRef.current(finalIds)
-      }
+    latest.current = { ids, onReorder }
+  }, [ids, onReorder])
+  useEffect(() => () => cleanup.current?.(), [])
+  const registerItem = useCallback(
+    (id: string) => (node: HTMLElement | null) => {
+      if (node) nodes.current.set(id, node)
+      else nodes.current.delete(id)
     },
-    [resetDrag],
+    [],
   )
 
-  const updateOrderByPointerY = useCallback((clientY: number) => {
-    const start = startRef.current
-    const current = previewRef.current
-    if (!start || !current) return
-    const fromIndex = current.indexOf(start.id)
-    if (fromIndex === -1) return
+  const bindItem = (id: string): LongPressReorderBinding => ({
+    onKeyDown(e) {
+      if (!enabled || !e.altKey || !(e.target as HTMLElement).closest('[data-grip]')) return
+      const dir = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+      if (!dir) return
+      e.preventDefault()
+      const i = ids.indexOf(id)
+      if (ids[i + dir]) onReorder(moveArrayItem(ids, i, i + dir))
+    },
+    onContextMenu(e) {
+      if (cleanup.current) e.preventDefault()
+    },
+    onPointerDown(e) {
+      if (!enabled || ids.length < 2 || e.button !== 0 || !e.isPrimary || cleanup.current) return
+      const target = e.target as HTMLElement
+      if (target.closest('[data-no-drag="true"]')) return
+      const node = nodes.current.get(id)
+      if (!node) return
+      const { pointerId, clientX: x, clientY: y } = e
+      const grab = y - node.getBoundingClientRect().top
+      const scroll = scrollParent(node)
+      let moved = false
+      let frame = 0
+      const timer = setTimeout(
+        () => {
+          const order = [...ids]
+          active.current = { id, y, grab, order, original: order, scroll }
+          setDrag({ id, order, offset: 0 })
+          navigator.vibrate?.(25)
+          frame = requestAnimationFrame(tick)
+        },
+        target.closest('[data-grip]') ? 0 : LONG_PRESS_MS,
+      )
 
-    let targetIndex = fromIndex
-    for (let i = 0; i < current.length; i++) {
-      const id = current[i]
-      if (!id || id === start.id) continue
-      const node = itemRefs.current.get(id)
-      if (!node) continue
-      const rect = node.getBoundingClientRect()
-      const midY = rect.top + rect.height / 2
-      if (fromIndex < i && clientY > midY) {
-        targetIndex = i
-      } else if (fromIndex > i && clientY < midY) {
-        targetIndex = Math.min(targetIndex, i)
-      }
-    }
-
-    if (targetIndex !== fromIndex) {
-      const next = moveArrayItem(current, fromIndex, targetIndex)
-      previewRef.current = next
-      setPreviewIds(next)
-      // 重新校准参考点，避免跨项交换后产生视觉跳动
-      start.startY = clientY
-      setDragOffsetY(0)
-    } else {
-      setDragOffsetY(clientY - start.startY)
-    }
-  }, [])
-
-  /** 拖拽结束后短暂拦截误触 click（如点开管理抽屉或切折叠） */
-  const shouldSuppressClick = useCallback(() => {
-    return activeRef.current || Date.now() < suppressClickUntilRef.current
-  }, [])
-
-  const bindItem = useCallback(
-    (id: string): LongPressReorderBinding => ({
-      onPointerDown: (e) => {
-        if (!enabled || idsRef.current.length <= 1) return
-        if (e.pointerType === 'mouse' && e.button !== 0) return
-        // 点击勾选框、删除按钮等内部独立按钮时不触发长按拖拽
-        const target = e.target as HTMLElement | null
-        if (target?.closest('[data-no-drag="true"]')) return
-
-        clearTimer()
-        const targetEl = e.currentTarget as HTMLElement
-        startRef.current = {
-          id,
-          pointerId: e.pointerId,
-          startX: e.clientX,
-          startY: e.clientY,
-          lastY: e.clientY,
-          el: targetEl,
-        }
-
-        timerRef.current = setTimeout(() => {
-          const s = startRef.current
-          if (!s || s.id !== id) return
-          activeRef.current = true
-          const initial = [...idsRef.current]
-          previewRef.current = initial
-          setDraggingId(id)
-          setPreviewIds(initial)
-          setDragOffsetY(0)
-          try {
-            s.el?.setPointerCapture(s.pointerId)
-          } catch {
-            // 某些浏览器在虚拟指针下不支持 capture，静默忽略
-          }
-          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-            navigator.vibrate(25)
-          }
-        }, LONG_PRESS_MS)
-      },
-      onPointerMove: (e) => {
-        const s = startRef.current
-        if (!s || s.pointerId !== e.pointerId) return
-        if (!activeRef.current) {
-          const dist = Math.hypot(e.clientX - s.startX, e.clientY - s.startY)
-          if (dist > MOVE_CANCEL_PX) {
-            clearTimer()
-            startRef.current = null
-          }
+      // 监听窗口，分组折叠或 React 移动节点导致指针捕获丢失时仍能完成手势。
+      function tick() {
+        const state = active.current
+        const current = nodes.current.get(id)
+        if (!state || !current) {
+          cancel()
           return
         }
-        e.preventDefault()
-        s.lastY = e.clientY
-        updateOrderByPointerY(e.clientY)
-      },
-      onPointerUp: (e) => {
-        const s = startRef.current
-        if (!s || s.pointerId !== e.pointerId) return
-        finishDrag(true)
-      },
-      onPointerCancel: () => {
-        finishDrag(false)
-      },
-      onContextMenu: (e) => {
-        // 移动端长按拖拽过程中阻止弹出系统右键菜单
-        if (activeRef.current) e.preventDefault()
-      },
-    }),
-    [clearTimer, enabled, finishDrag, updateOrderByPointerY],
-  )
-
+        const bounds =
+          scroll === document.documentElement
+            ? { top: 0, bottom: window.innerHeight }
+            : scroll.getBoundingClientRect()
+        const edge = Math.min(72, (bounds.bottom - bounds.top) / 4)
+        const speed =
+          Math.max(0, state.y - bounds.bottom + edge) - Math.max(0, bounds.top + edge - state.y)
+        if (moved && speed) scroll.scrollTop += Math.max(-14, Math.min(14, speed / 4))
+        const from = state.order.indexOf(id)
+        let to = from
+        state.order.forEach((key, i) => {
+          if (!moved || key === id) return
+          const rect = nodes.current.get(key)?.getBoundingClientRect()
+          if (!rect) return
+          const mid = rect.top + rect.height / 2
+          if (i > from && state.y > mid) to = i
+          if (i < from && state.y < mid) to = Math.min(i, to)
+        })
+        if (to !== from) state.order = moveArrayItem(state.order, from, to)
+        const rect = current.getBoundingClientRect()
+        const transform = new DOMMatrixReadOnly(
+          getComputedStyle(current).transform === 'none'
+            ? undefined
+            : getComputedStyle(current).transform,
+        )
+        const offset = Math.round(
+          state.y -
+            state.grab -
+            rect.top +
+            transform.m42 -
+            (rect.height - current.offsetHeight) / 2,
+        )
+        const order = state.order
+        setDrag((prev) =>
+          prev?.order === order && prev.offset === offset ? prev : { id, order, offset },
+        )
+        frame = requestAnimationFrame(tick)
+      }
+      function move(ev: PointerEvent) {
+        if (ev.pointerId !== pointerId) return
+        if (active.current) {
+          active.current.y = ev.clientY
+          if (Math.abs(ev.clientY - y) > 4) moved = true
+        } else if (Math.hypot(ev.clientX - x, ev.clientY - y) > MOVE_CANCEL_PX) cancel()
+      }
+      // 触摸开始前安装非被动监听。长按前保持正常滚动，激活后仅移动分组。
+      function touch(ev: TouchEvent) {
+        if (active.current && ev.cancelable) ev.preventDefault()
+      }
+      function finish(commit: boolean) {
+        const state = active.current
+        cleanup.current?.()
+        if (!state) return
+        suppress.current = Date.now() + 300
+        setDrag(null)
+        const current = latest.current
+        if (
+          commit &&
+          state.original.length === current.ids.length &&
+          state.original.every((key, i) => current.ids[i] === key) &&
+          state.order.some((key, i) => key !== current.ids[i])
+        )
+          current.onReorder(state.order)
+      }
+      function cancel() {
+        finish(false)
+      }
+      function up(ev: PointerEvent) {
+        if (ev.pointerId === pointerId) finish(true)
+      }
+      function key(ev: KeyboardEvent) {
+        if (ev.key === 'Escape') cancel()
+      }
+      window.addEventListener('pointermove', move, true)
+      window.addEventListener('pointerup', up, true)
+      window.addEventListener('pointercancel', cancel, true)
+      window.addEventListener('blur', cancel)
+      window.addEventListener('keydown', key, true)
+      window.addEventListener('touchmove', touch, { passive: false, capture: true })
+      cleanup.current = () => {
+        active.current = null
+        cleanup.current = null
+        clearTimeout(timer)
+        cancelAnimationFrame(frame)
+        window.removeEventListener('pointermove', move, true)
+        window.removeEventListener('pointerup', up, true)
+        window.removeEventListener('pointercancel', cancel, true)
+        window.removeEventListener('blur', cancel)
+        window.removeEventListener('keydown', key, true)
+        window.removeEventListener('touchmove', touch, true)
+      }
+    },
+  })
   return {
-    orderedIds: previewIds ?? ids,
-    draggingId,
-    dragOffsetY,
-    isDragging: draggingId !== null,
+    orderedIds: drag?.order ?? ids,
+    draggingId: drag?.id ?? null,
+    dragOffsetY: drag?.offset ?? 0,
+    isDragging: !!drag,
     registerItem,
     bindItem,
-    shouldSuppressClick,
+    shouldSuppressClick: () => !!active.current || Date.now() < suppress.current,
   }
 }

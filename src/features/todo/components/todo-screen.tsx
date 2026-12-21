@@ -279,7 +279,7 @@ function TodoCollapsibleListView(props: TodoScreenProps & { overview: TodoOvervi
     overview.counts.abandonedRecentCount > 0
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" data-sorting={groupDrag.isDragging || undefined}>
       {!hasAnyTodo && !activeTag && (
         <EmptyState
           size="compact"
@@ -295,7 +295,7 @@ function TodoCollapsibleListView(props: TodoScreenProps & { overview: TodoOvervi
 
       {/* 自定义分组可折叠小面板（支持长按分组头拖拽排序 + 组内待办长按拖拽排序） */}
       {orderedGroups.map((group) => {
-        const isOpen = expandedGroups.has(group.id)
+        const isOpen = !groupDrag.isDragging && expandedGroups.has(group.id)
         return (
           <CustomGroupPanelContainer
             key={group.id}
@@ -314,7 +314,7 @@ function TodoCollapsibleListView(props: TodoScreenProps & { overview: TodoOvervi
             onRequestDelete={onRequestDelete}
             onReorderTodos={(todoIds) => onReorderTodos(group.id, todoIds)}
             panelRef={groupDrag.registerItem(group.id)}
-            groupDragBind={groupDrag.bindItem(group.id)}
+            groupDragBind={groupIds.length > 1 ? groupDrag.bindItem(group.id) : undefined}
             isGroupDragging={groupDrag.draggingId === group.id}
             groupDragOffsetY={groupDrag.draggingId === group.id ? groupDrag.dragOffsetY : 0}
             shouldSuppressGroupClick={groupDrag.shouldSuppressClick}
@@ -422,7 +422,7 @@ function CustomGroupPanelContainer({
   onRequestDelete: (todo: Todo) => void
   onReorderTodos: (todoIds: string[]) => void
   panelRef: (node: HTMLElement | null) => void
-  groupDragBind: ReturnType<typeof useLongPressReorder>['bindItem'] extends (id: string) => infer R
+  groupDragBind?: ReturnType<typeof useLongPressReorder>['bindItem'] extends (id: string) => infer R
     ? R
     : never
   isGroupDragging: boolean

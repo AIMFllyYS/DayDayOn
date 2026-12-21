@@ -22,6 +22,10 @@ import { getOriginFromEvent, setPageTransition, type TransitionOrigin } from '@/
 
 // 顶栏操作弹层不进首屏（ui-primitives.md 第 3 节）：首次打开时才加载。
 // 「设置目标」不再弹抽屉，直接去全局唯一的目标设置页 /goals（checkin-modules.md 第 5 节）
+const DailyShareLauncher = dynamic(
+  () => import('@/features/daily-share/launcher').then((m) => m.DailyShareLauncher),
+  { loading: () => null },
+)
 const AddFriendSheet = dynamic(
   () => import('@/features/friend/components/add-friend-sheet').then((m) => m.AddFriendSheet),
   { loading: () => null },
@@ -379,6 +383,8 @@ export function TopBarActions() {
       ? friendList?.friends.find((f) => f.userId === viewingFriendId)
       : undefined
 
+  const [sharing, setSharing] = useState(false)
+  const personalHome = pathname === '/' && viewingFriendId === null
   const firstMenuItem: MenuItemDef =
     viewingFriendId !== null
       ? {
@@ -405,6 +411,15 @@ export function TopBarActions() {
       label: '立即打卡',
       onSelect: () => launcher.open('list'),
     },
+    ...(personalHome
+      ? [
+          {
+            icon: 'share',
+            label: '分享今天',
+            onSelect: () => setSharing(true),
+          } satisfies MenuItemDef,
+        ]
+      : []),
     {
       icon: 'sliders',
       label: '设置目标',
@@ -439,6 +454,7 @@ export function TopBarActions() {
           side="bottom"
         />
       </div>
+      {personalHome && sharing && <DailyShareLauncher onClose={() => setSharing(false)} />}
       {friendSheetLoaded && <AddFriendSheet />}
       {unfriendDialogLoaded && <UnfriendConfirmDialog />}
       <FriendMeteorOverlay />

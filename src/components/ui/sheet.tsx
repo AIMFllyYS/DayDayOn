@@ -22,6 +22,7 @@ import { useAnimatedOpen } from './use-animated-open'
  */
 
 interface SheetProps {
+  wide?: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
@@ -141,6 +142,7 @@ function DrawerSheet({
 }
 
 function DialogSheet({
+  wide,
   open,
   onOpenChange,
   title,
@@ -157,7 +159,8 @@ function DialogSheet({
         <Dialog.Backdrop className={backdropClass} />
         <Dialog.Popup
           className={
-            'bg-surface text-foreground shadow-float fixed inset-x-0 bottom-4 z-40 mx-auto flex max-h-[80dvh] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-3xl outline-none ' +
+            'bg-surface text-foreground shadow-float fixed inset-x-0 bottom-4 z-40 mx-auto flex max-h-[80dvh] w-[calc(100%-2rem)] flex-col overflow-hidden rounded-3xl outline-none ' +
+            (wide ? 'max-w-6xl ' : 'max-w-lg ') +
             'ease-out-soft transition-[translate] duration-(--dur-slow) ' +
             'data-ending-style:translate-y-[calc(100%+2rem)] data-starting-style:translate-y-[calc(100%+2rem)] ' +
             'data-ending-style:ease-in-soft data-ending-style:duration-(--dur-base)'

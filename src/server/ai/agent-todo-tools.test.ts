@@ -12,6 +12,7 @@ const readMocks = vi.hoisted(() => ({
   listAgentTodos: vi.fn(),
   getAgentTodoDetail: vi.fn(),
   getAgentTodoTimeline: vi.fn(),
+  getAgentTodoCompletionStats: vi.fn(),
   lookupUserTodoGroupByName: vi.fn(),
   checkAgentTodoCreateLimits: vi.fn(),
   previewAgentTodoUpdate: vi.fn(),
@@ -98,6 +99,14 @@ describe('buildTodoTools 渐进式披露与单轮缓存', () => {
     )
   })
 
+  it('按账户查询完成统计并缓存', async () => {
+    readMocks.getAgentTodoCompletionStats.mockResolvedValue({ completed: 8 })
+    const t = buildTodoTools({ userId: 'u', now: NOW, clock: CLOCK })
+    const range = { from: '2026-11-01', to: '2026-11-23' }
+    for (let i = 0; i < 2; i++)
+      expect(await t.getTodoCompletionStats.execute!(range, EXEC_OPTS)).toEqual({ completed: 8 })
+    expect(readMocks.getAgentTodoCompletionStats).toHaveBeenCalledExactlyOnceWith('u', NOW, range)
+  })
   it('getTodoDetail 与 getTodoTimeline 正确透传并缓存', async () => {
     readMocks.getAgentTodoDetail.mockResolvedValue({ found: true, todo: { id: TODO_ID } })
     readMocks.getAgentTodoTimeline.mockResolvedValue({ events: [], nextCursor: null })

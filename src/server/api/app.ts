@@ -12,6 +12,7 @@ import { refereeRoutes } from './routes/referee'
 import { aiRoutes } from './routes/ai'
 import { chatRoutes } from './routes/chat'
 import { checkinRoutes } from './routes/checkins'
+import { dailyShareRoutes } from './routes/daily-share'
 import { dashboardRoutes } from './routes/dashboard'
 import { insightsRoutes } from './routes/insights'
 import { appRoutes } from './routes/app-update'
@@ -96,6 +97,7 @@ export const app = base
   .route('/', checkinRoutes)
   .route('/', metricRoutes)
   .route('/', dashboardRoutes)
+  .route('/', dailyShareRoutes)
   .route('/', insightsRoutes)
   .route('/', appRoutes)
   .route('/', friendRoutes)

@@ -2,7 +2,9 @@ import 'server-only'
 import { and, desc, eq, gte, lt, or } from 'drizzle-orm'
 import type { TodoEvent, TodoEventList, TodoEventListQuery } from '@/features/todo/schemas'
 import { isAutoArchived } from '@/features/todo/rules'
-import { addDays, combineLocal } from '@/lib/time'
+import type { Clock } from '../checkins/rules'
+import { dayBoundary } from './activity'
+import { addDays } from '@/lib/time'
 import { ApiError } from '@/server/api/errors'
 import type { DbOrTx } from '@/server/db/client'
 import { todoEvents, todos } from '@/server/db/schema'
@@ -20,6 +22,7 @@ export async function listTodoEvents(
   userId: string,
   query: TodoEventListQuery,
   now: Date,
+  clock?: Clock,
 ): Promise<TodoEventList> {
   const conditions = [eq(todoEvents.userId, userId)]
 
@@ -31,14 +34,12 @@ export async function listTodoEvents(
   }
 
   if (query.from !== undefined || query.to !== undefined) {
-    const timeZone = await loadUserTimeZone(db, userId)
+    const zone = clock ?? { timeZone: await loadUserTimeZone(db, userId), dayStartHour: 0 }
     if (query.from !== undefined) {
-      conditions.push(gte(todoEvents.occurredAt, combineLocal(query.from, '00:00', timeZone)))
+      conditions.push(gte(todoEvents.occurredAt, dayBoundary(query.from, zone)))
     }
     if (query.to !== undefined) {
-      conditions.push(
-        lt(todoEvents.occurredAt, combineLocal(addDays(query.to, 1), '00:00', timeZone)),
-      )
+      conditions.push(lt(todoEvents.occurredAt, dayBoundary(addDays(query.to, 1), zone)))
     }
   }
 

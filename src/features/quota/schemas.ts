@@ -10,6 +10,7 @@ import { IdSchema, InstantSchema, MicrosSchema } from '@/features/shared/schemas
 export const AI_PURPOSES = [
   'diet-recognition',
   'smart-recognition',
+  'daily-share',
   'agent-chat',
   'referee',
 ] as const
