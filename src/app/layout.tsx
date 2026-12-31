@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import Script from 'next/script'
 import { Splash } from '@/components/layout/splash'
 import { SplashController } from '@/components/layout/splash-controller'
 import { ToastProvider } from '@/components/ui/toast'
@@ -43,6 +44,10 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <script dangerouslySetInnerHTML={{ __html: splashScript }} />
       </head>
       <body className="flex min-h-full flex-col">
+        <Script
+          src="https://studysolo.1037solo.com/sdk/webtool-guest-v1.js"
+          strategy="afterInteractive"
+        />
         {/* 开屏（ADR-0022）：只在手机上以 App 形式冷启动时显示，盖在所有页面上面 */}
         <Splash />
         <SplashController />

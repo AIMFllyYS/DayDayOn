@@ -4,6 +4,14 @@
 
 ---
 
+## [v0.1.21] - 2026-12-31（StudySolo WebTools 接入）
+
+- 允许 StudySolo 官方 Web 域名通过 CSP `frame-ancestors` 内嵌 DayDayOn，并接入 Guest SDK，支持划词、可见文本读取和视口截图。
+- 生产环境会话 Cookie 使用 `SameSite=None; Secure` 以兼容跨站 iframe，开发环境仍为 `Lax`；写操作 Origin/CSRF 校验不变。
+- 网页版本更新，安卓壳仍为 v0.1.16。
+
+---
+
 ## [v0.1.20] - 2026-12-21（安卓分享兼容性修复）
 
 - 今日分享在绘制前完成颜色计算，兼容旧版 WebView。单个背景缩略图失败时保留弹窗和导出功能。
