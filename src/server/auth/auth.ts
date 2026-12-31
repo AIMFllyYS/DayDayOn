@@ -51,6 +51,12 @@ export const auth = betterAuth({
   advanced: {
     // 只信任 Nginx 写入的 X-Real-IP；默认的 x-forwarded-for 最左值可伪造
     ipAddress: { ipAddressHeaders: ['x-real-ip'] },
+    // StudySolo WebTools 以跨站 iframe 嵌入时，会话 Cookie 必须允许在第三方上下文发送。
+    // 开发环境保持 Lax，生产环境仅通过 HTTPS 发送；接口写操作的 Origin/CSRF 校验保持不变。
+    defaultCookieAttributes: {
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    },
   },
   plugins: [
     emailOTP({

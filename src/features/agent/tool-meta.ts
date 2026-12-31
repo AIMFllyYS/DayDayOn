@@ -46,6 +46,12 @@ const toolMeta: Record<string, ToolMeta> = {
   getTodoOverview: { label: '读取待办概览', verb: '正在看待办结构', icon: 'todo', tone: 'neutral' },
   listTodos: { label: '筛选待办', verb: '正在翻待办列表', icon: 'todo', tone: 'neutral' },
   getTodoDetail: { label: '读取待办详情', verb: '正在看待办备注', icon: 'todo', tone: 'neutral' },
+  getTodoCompletionStats: {
+    label: '完成统计',
+    verb: '正在统计待办完成时间',
+    icon: 'todo',
+    tone: 'neutral',
+  },
   getTodoTimeline: {
     label: '查看待办过程',
     verb: '正在翻待办历程',

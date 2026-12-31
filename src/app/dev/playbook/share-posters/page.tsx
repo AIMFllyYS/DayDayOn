@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { PageHeader, Rules, Section } from '../_components/section'
+import { DailyDemo } from './_components/daily-demo'
 import { SharePosterGallery } from './_components/share-poster-gallery'
 
 export const metadata: Metadata = { title: '分享海报' }
@@ -17,6 +18,13 @@ export default async function SharePostersPage({
         description="打卡完成后生成的分享图。每个板块是一件和打卡内容有关的手账实物：饮食是小食堂小票和餐盘，运动是号码布和跑道，睡眠是夜空星图，学习是活页笔记和番茄钟，自定义是票根和集章卡，跳过打卡是请假条。"
         docRef="ui-design-system.md 第 6 节"
       />
+      <Section
+        ann="playbook.share-posters.daily"
+        title="今日足迹"
+        description="使用模拟记录和本地草稿，预览不同记录量的结算卡。"
+      >
+        <DailyDemo />
+      </Section>
       <Section
         ann="playbook.share-posters.gallery"
         title="全部板块 × 打卡设置"

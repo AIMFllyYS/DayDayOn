@@ -20,6 +20,20 @@ export interface OfficialAnnouncementSeed {
 
 export const OFFICIAL_ANNOUNCEMENTS: readonly OfficialAnnouncementSeed[] = [
   {
+    slug: 'release-v0.1.21',
+    tag: '版本更新',
+    version: '0.1.21',
+    pinned: true,
+    publishedAt: new Date('2026-12-31T12:00:00.000Z'),
+    title: 'DayDayOn v0.1.21 更新公告：现已接入 StudySolo WebTools',
+    content: [
+      '伙伴们好！DayDayOn v0.1.21 已经热更新上线：',
+      '1. StudySolo WebTools 接入：现在可以从 StudySolo 左侧 WebTools 直接打开 DayDayOn，在学习与打卡之间自由切换；支持复用 StudySolo 全局划词菜单、页面文本提取和截图问 AI。',
+      '2. 安全边界保持清晰：只允许 StudySolo 官方域名嵌入，登录态仅在 HTTPS 下跨站发送，原有写操作 Origin/CSRF 校验不变。',
+      '（提示：本次为网页端热更新，独立网页、PWA 与安卓客户端均可继续使用，安卓壳仍为 v0.1.16，无需重新安装。）',
+    ].join('\n'),
+  },
+  {
     slug: 'release-v0.1.18',
     tag: '版本更新',
     version: '0.1.18',

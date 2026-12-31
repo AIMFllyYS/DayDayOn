@@ -1,6 +1,6 @@
 'use client'
 
-import type { CSSProperties, ReactNode } from 'react'
+import { useId, type CSSProperties, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Collapse } from '@/components/ui/collapse'
 import { Icon, type IconName } from '@/components/ui/icon'
@@ -84,6 +84,7 @@ export function TodoGroupPanel({
   shouldSuppressGroupClick,
   headerExtra,
 }: TodoGroupPanelProps) {
+  const titleId = useId()
   const itemIds = items.map((t) => t.id)
   const itemById = new Map(items.map((t) => [t.id, t]))
 
@@ -140,7 +141,9 @@ export function TodoGroupPanel({
           >
             <Icon name={icon} size={14} lineOnly />
           </span>
-          <span className="text-caption text-foreground min-w-0 truncate font-bold">{title}</span>
+          <span id={titleId} className="text-caption text-foreground min-w-0 truncate font-bold">
+            {title}
+          </span>
           {subtitle && <span className="text-tiny text-subtle shrink-0">{subtitle}</span>}
           <span className="font-display bg-surface-sunken text-muted text-tiny ml-auto shrink-0 rounded-full px-2 py-0.5 font-semibold tabular-nums">
             {count}
@@ -157,6 +160,20 @@ export function TodoGroupPanel({
           )}
         </button>
         {headerExtra}
+        {groupDragBind && (
+          <button
+            type="button"
+            data-grip
+            aria-labelledby={titleId + ' ' + titleId + '-sort'}
+            title="拖动排序，或按 Alt + 上下方向键"
+            className="text-subtle hover:text-primary grid size-10 shrink-0 cursor-grab touch-none place-items-center active:cursor-grabbing"
+          >
+            <span className="sr-only" id={titleId + '-sort'}>
+              调整分组顺序
+            </span>
+            <Icon name="grip" size={18} />
+          </button>
+        )}
       </div>
 
       {/* 面板体：收起时卸载内部 DOM，保持零开销 */}
