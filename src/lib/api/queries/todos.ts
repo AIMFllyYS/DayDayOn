@@ -307,6 +307,7 @@ export function useDeleteTodoGroup() {
 export function useReorderTodoGroups() {
   const qc = useQueryClient()
   return useMutation({
+    scope: { id: 'todo-group-order' },
     mutationFn: (input: ReorderTodoGroups) =>
       unwrap(v1['todo-groups'].reorder.$post({ json: input })) as Promise<TodoGroupList>,
     onMutate: async ({ groupIds }) => {

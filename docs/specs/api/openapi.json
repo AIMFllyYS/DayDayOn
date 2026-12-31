@@ -899,6 +899,7 @@
         "enum": [
           "diet-recognition",
           "smart-recognition",
+          "daily-share",
           "agent-chat",
           "referee"
         ]
@@ -4059,6 +4060,273 @@
         },
         "required": [
           "remaining"
+        ]
+      },
+      "DailyShare": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "checkin": {
+                  "$ref": "#/components/schemas/Checkin"
+                },
+                "goal": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "module": {
+                      "$ref": "#/components/schemas/Module"
+                    },
+                    "fields": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "$ref": "#/components/schemas/FieldDef"
+                      }
+                    },
+                    "fieldVersion": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "target": {
+                      "$ref": "#/components/schemas/Target"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "module",
+                    "fields",
+                    "fieldVersion",
+                    "target"
+                  ]
+                },
+                "period": {
+                  "type": "object",
+                  "properties": {
+                    "done": {
+                      "type": "number"
+                    },
+                    "total": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "done",
+                    "total"
+                  ]
+                }
+              },
+              "required": [
+                "checkin",
+                "goal",
+                "period"
+              ]
+            }
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "streak": {
+            "type": "number"
+          },
+          "done": {
+            "type": "number"
+          },
+          "planned": {
+            "type": "number"
+          },
+          "created": {
+            "type": "number"
+          },
+          "completed": {
+            "type": "number"
+          },
+          "sameDay": {
+            "type": "number"
+          },
+          "backlog": {
+            "type": "number"
+          },
+          "steps": {
+            "type": "number"
+          },
+          "mood": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "weight": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "goalId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "module": {
+                  "$ref": "#/components/schemas/Module"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "达成",
+                    "已记录",
+                    "待打卡",
+                    "已跳过",
+                    "额外记录",
+                    "待结算"
+                  ]
+                },
+                "progress": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "title",
+                "module",
+                "detail",
+                "state",
+                "progress"
+              ]
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "record",
+                    "created",
+                    "completed"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "important": {
+                  "type": "boolean"
+                },
+                "sourceId": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "title",
+                "time",
+                "important",
+                "order"
+              ]
+            }
+          }
+        },
+        "required": [
+          "version",
+          "reports",
+          "date",
+          "nickname",
+          "streak",
+          "done",
+          "planned",
+          "created",
+          "completed",
+          "sameDay",
+          "backlog",
+          "steps",
+          "mood",
+          "weight",
+          "goals",
+          "events"
+        ]
+      },
+      "DailyShareDraft": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "moments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "caption": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 14
+                }
+              },
+              "required": [
+                "index",
+                "caption"
+              ]
+            },
+            "maxItems": 3
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "message",
+          "moments"
         ]
       },
       "Insights": {
@@ -8640,6 +8908,263 @@
           },
           "404": {
             "description": "USER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/daily-share/today": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "本人的今日足迹",
+        "responses": {
+          "200": {
+            "description": "当前打卡日内的记录与待办",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyShare"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_BANNED | ONBOARDING_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "USER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/daily-share/analyze": {
+      "post": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "生成今日分享文案草稿",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "visibility": {
+                    "type": "object",
+                    "properties": {
+                      "nickname": {
+                        "type": "boolean"
+                      },
+                      "pet": {
+                        "type": "boolean"
+                      },
+                      "goals": {
+                        "type": "boolean"
+                      },
+                      "details": {
+                        "type": "boolean"
+                      },
+                      "tasks": {
+                        "type": "boolean"
+                      },
+                      "titles": {
+                        "type": "boolean"
+                      },
+                      "created": {
+                        "type": "boolean"
+                      },
+                      "time": {
+                        "type": "boolean"
+                      },
+                      "steps": {
+                        "type": "boolean"
+                      },
+                      "mood": {
+                        "type": "boolean"
+                      },
+                      "weight": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "nickname",
+                      "pet",
+                      "goals",
+                      "details",
+                      "tasks",
+                      "titles",
+                      "created",
+                      "time",
+                      "steps",
+                      "mood",
+                      "weight"
+                    ]
+                  },
+                  "excluded": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "maxItems": 2000
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "version",
+                  "visibility",
+                  "excluded",
+                  "note"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "仅返回可编辑草稿",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyShareDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "QUOTA_INSUFFICIENT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_BANNED | ONBOARDING_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "USER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDEMPOTENCY_KEY_REUSED | REQUEST_IN_PROGRESS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_RECOGNITION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_PAUSED",
             "content": {
               "application/json": {
                 "schema": {

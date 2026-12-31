@@ -2,12 +2,20 @@ import 'server-only'
 import { and, eq } from 'drizzle-orm'
 import { TODO_PRIORITY_META, dueStatus } from '@/features/todo/rules'
 import type { Todo, TodoEventType, TodoPriority, TodoStatus } from '@/features/todo/schemas'
-import { addDays, calendarDateOf } from '@/lib/time'
+import { addDays, localDateOf, toLocalDateTimeValue } from '@/lib/time'
 import { ApiError } from '@/server/api/errors'
 import { db } from '@/server/db/client'
 import { todoGroups } from '@/server/db/schema'
 import { getTodoById, getTodoOverview, listTodoEvents, listTodos } from '@/server/services/todos'
-import { loadUserTimeZone } from '@/server/services/todos/defaults'
+import { loadClock } from '../checkins/clock'
+import { completionStats } from '../todos/activity'
+export function getAgentTodoCompletionStats(
+  userId: string,
+  now: Date,
+  params: { from?: string; to?: string },
+) {
+  return completionStats(db, userId, now, params)
+}
 import {
   previewDeleteTodo,
   previewTodoCreateLimits,
@@ -201,11 +209,11 @@ export async function getAgentTodoTimeline(
     limit?: number
   },
 ) {
+  const clock = await loadClock(db, userId)
   let from = params.from
   let to = params.to
-  if (params.todoId === undefined && from === undefined && to === undefined && !params.cursor) {
-    const tz = await loadUserTimeZone(db, userId)
-    const today = calendarDateOf(now, tz)
+  if (params.todoId === undefined && from === undefined && to === undefined) {
+    const today = localDateOf(now, clock.timeZone, clock.dayStartHour)
     from = addDays(today, -6)
     to = today
   }
@@ -223,15 +231,20 @@ export async function getAgentTodoTimeline(
       limit,
     },
     now,
+    clock,
   )
 
   return {
+    ...clock,
+    from,
+    to,
     events: res.items.map((e) => ({
       todoId: e.todoId,
       eventType: e.eventType,
       todoTitle: e.todoTitle,
       groupName: e.groupName,
       occurredAt: e.occurredAt,
+      localTime: toLocalDateTimeValue(e.occurredAt, clock.timeZone),
       isArchived: e.isArchived,
       meta: e.meta,
     })),

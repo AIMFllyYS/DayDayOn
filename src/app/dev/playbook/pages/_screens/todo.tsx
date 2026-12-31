@@ -26,6 +26,7 @@ const STUDY_GROUP_ID = '0193f6b2-0000-7000-8000-000000000102'
 const initialGroups: { id: string; name: string; isDefault: boolean }[] = [
   { id: DEFAULT_GROUP_ID, name: TODO_DEFAULT_GROUP_NAME, isDefault: true },
   { id: STUDY_GROUP_ID, name: '学习', isDefault: false },
+  { id: 'a69b3ceb-42ab-4926-8401-359823770ded', name: '生活计划', isDefault: false },
 ]
 
 const demoTags: TodoTag[] = [

@@ -124,6 +124,7 @@ const TOOL_STRING_MAX_LEN: Record<string, Record<string, number>> = {
   draftTodoGroup: TODO_STRING_MAX_LEN,
   listTodos: TODO_STRING_MAX_LEN,
   getTodoTimeline: TODO_STRING_MAX_LEN,
+  getTodoCompletionStats: TODO_STRING_MAX_LEN,
 }
 
 /** 去掉外层 Markdown 代码块围栏 */

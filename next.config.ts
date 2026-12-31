@@ -26,6 +26,12 @@ const nextConfig: NextConfig = {
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          // StudySolo WebTools 仅作为自有项目内嵌；独立访问与 App 壳不受影响。
+          {
+            key: 'Content-Security-Policy',
+            value:
+              "frame-ancestors 'self' https://studysolo.1037solo.com https://www.1037solo.com http://localhost:35349 http://localhost:35360;",
+          },
           // 拍照打卡需要摄像头；不需要麦克风和定位
           { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
         ],
